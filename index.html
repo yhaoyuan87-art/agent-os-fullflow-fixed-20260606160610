@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pomodoro Timer</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7f3ee;
+        --surface: #ffffff;
+        --text: #1f2933;
+        --muted: #697586;
+        --accent: #0f766e;
+        --accent-dark: #115e59;
+        --border: #d8dee6;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      main {
+        width: min(100%, 420px);
+        padding: 28px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        box-shadow: 0 18px 45px rgb(31 41 51 / 10%);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.75rem;
+        line-height: 1.2;
+      }
+
+      .subtitle {
+        margin: 0 0 24px;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+
+      .timer {
+        margin: 0 0 22px;
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(3.5rem, 16vw, 5.75rem);
+        font-weight: 700;
+        line-height: 1;
+        text-align: center;
+      }
+
+      .status {
+        min-height: 1.5rem;
+        margin: 0 0 24px;
+        color: var(--muted);
+        text-align: center;
+        font-weight: 700;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 700;
+      }
+
+      input {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        font: inherit;
+      }
+
+      input:focus,
+      button:focus-visible {
+        outline: 3px solid rgb(15 118 110 / 28%);
+        outline-offset: 2px;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+        margin-top: 20px;
+      }
+
+      button {
+        min-height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #ffffff;
+        color: var(--text);
+        cursor: pointer;
+        font: inherit;
+        font-weight: 700;
+      }
+
+      button:hover {
+        border-color: var(--accent);
+      }
+
+      .primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .primary:hover {
+        background: var(--accent-dark);
+      }
+    </style>
+  </head>
+  <body>
+    <main aria-labelledby="page-title">
+      <h1 id="page-title">Pomodoro Timer</h1>
+      <p class="subtitle">Set a focus duration, start the countdown, pause when needed, or reset back to the configured minutes.</p>
+
+      <div class="timer" id="timer" aria-live="polite">25:00</div>
+      <p class="status" id="status">Ready</p>
+
+      <label for="duration">Focus duration (minutes)</label>
+      <input id="duration" type="number" min="1" max="60" step="1" value="25" inputmode="numeric">
+
+      <div class="controls" aria-label="Timer controls">
+        <button class="primary" id="start" type="button">Start</button>
+        <button id="pause" type="button">Pause</button>
+        <button id="reset" type="button">Reset</button>
+      </div>
+    </main>
+
+    <script>
+      const durationInput = document.getElementById("duration");
+      const timerDisplay = document.getElementById("timer");
+      const statusDisplay = document.getElementById("status");
+      const startButton = document.getElementById("start");
+      const pauseButton = document.getElementById("pause");
+      const resetButton = document.getElementById("reset");
+
+      let configuredSeconds = minutesToSeconds(durationInput.value);
+      let remainingSeconds = configuredSeconds;
+      let timerId = null;
+      let expectedEndTime = null;
+
+      function minutesToSeconds(value) {
+        const minutes = Math.min(60, Math.max(1, Number.parseInt(value, 10) || 1));
+        return minutes * 60;
+      }
+
+      function formatTime(totalSeconds) {
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+      }
+
+      function render(status) {
+        timerDisplay.textContent = formatTime(remainingSeconds);
+        if (status) {
+          statusDisplay.textContent = status;
+        }
+      }
+
+      function stopTimer() {
+        window.clearInterval(timerId);
+        timerId = null;
+        expectedEndTime = null;
+      }
+
+      function tick() {
+        remainingSeconds = Math.max(0, Math.ceil((expectedEndTime - Date.now()) / 1000));
+        render(remainingSeconds === 0 ? "Complete" : "Running");
+
+        if (remainingSeconds === 0) {
+          stopTimer();
+        }
+      }
+
+      function startTimer() {
+        if (timerId || remainingSeconds === 0) {
+          return;
+        }
+
+        expectedEndTime = Date.now() + remainingSeconds * 1000;
+        timerId = window.setInterval(tick, 250);
+        render("Running");
+      }
+
+      function pauseTimer() {
+        if (!timerId) {
+          return;
+        }
+
+        tick();
+        stopTimer();
+        render("Paused");
+      }
+
+      function resetTimer(status = "Ready") {
+        stopTimer();
+        remainingSeconds = configuredSeconds;
+        render(status);
+      }
+
+      durationInput.addEventListener("change", () => {
+        configuredSeconds = minutesToSeconds(durationInput.value);
+        durationInput.value = String(configuredSeconds / 60);
+        resetTimer("Ready");
+      });
+
+      durationInput.addEventListener("input", () => {
+        if (durationInput.value === "") {
+          return;
+        }
+
+        configuredSeconds = minutesToSeconds(durationInput.value);
+        resetTimer("Ready");
+      });
+
+      startButton.addEventListener("click", startTimer);
+      pauseButton.addEventListener("click", pauseTimer);
+      resetButton.addEventListener("click", () => resetTimer("Ready"));
+
+      render("Ready");
+    </script>
+  </body>
+</html>
